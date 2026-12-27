@@ -1,0 +1,27 @@
+# Reintenta lo que quedó sin respuesta de la DNIT. Hace falta solo con el sistema publicado en AWS: sin la variable DIRECCION no hace nada.
+# Cómo se configura: docs/despliegue-aws.md
+name: Tareas automáticas
+
+on:
+  schedule:
+    # De 7 a 18, de lunes a sábado. No en punto, porque a esa hora GitHub demora
+    - cron: "17 7-18 * * 1-6"
+      timezone: "America/Asuncion"
+  # El botón «Run workflow», para probarlo
+  workflow_dispatch:
+
+# No necesita leer ni tocar el repositorio
+permissions: {}
+
+jobs:
+  tareas:
+    if: vars.DIRECCION != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # No muestra la respuesta: el registro de un repositorio público lo ve cualquiera
+      - run: |
+          curl --fail --silent --show-error --output /dev/null --max-time 60 --request POST --header "Authorization: Bearer $TAREAS_CLAVE" "${DIRECCION%/}/api/tareas"
+        env:
+          DIRECCION: ${{ vars.DIRECCION }}
+          TAREAS_CLAVE: ${{ secrets.TAREAS_CLAVE }}

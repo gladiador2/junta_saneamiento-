@@ -6,16 +6,16 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:aws": "tsx scripts/aws.ts",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate && tsx scripts/amplify.ts",
+    "db:generate": "drizzle-kit generate",
     "db:init": "tsx scripts/init.ts",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
-    "@aws-amplifygen3/db-js": "1.0.0",
     "@base-ui/react": "^1.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

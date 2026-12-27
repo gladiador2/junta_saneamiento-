@@ -50,4 +50,10 @@ describe("los comandos para instalar", () => {
     expect([code, error]).toEqual([1, expect.stringContaining("base local")])
     expect(output).not.toContain(DEMO_PASSWORD)
   })
+  it("db:migrate arma las tablas que faltan y no crea ninguna junta", async () => {
+    await drop()
+    await query(`create database "${name}"`)
+    expect(await command("scripts/migrate.ts")).toEqual({ code: 0, error: "", output: expect.stringContaining("está al día") })
+    expect(await query("select * from settings", name)).toEqual([])
+  })
 }, 60_000)

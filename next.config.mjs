@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: { unoptimized: true },
+  // Esa variable la pone el adaptador de AWS cuando compila: ver lib/aws.ts
+  env: { EN_AWS: process.env.NEXT_ADAPTER_PATH ? '1' : '' },
   serverExternalPackages: ['pg', 'facturacionelectronicapy-xmlgen', 'xml-crypto', 'node-forge', 'jszip', 'pdfkit'],
   // Las métricas de letra del PDF se leen del disco: hay que incluirlas al desplegar
   outputFileTracingIncludes: { '/*': ['./node_modules/pdfkit/js/data/*'] },

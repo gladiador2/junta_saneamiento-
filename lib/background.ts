@@ -1,4 +1,4 @@
-import { onAmplify } from "@/lib/db"
+import { onAws } from "@/lib/aws"
 import { runTasks } from "@/lib/services/tasks"
 
 /** Al arrancar conviene ponerse al día pronto: quizás hubo un corte de luz. */
@@ -7,10 +7,10 @@ const EVERY_MS = 5 * 60_000
 
 /**
  * Corre las tareas en un servidor que está siempre prendido, como la computadora de la junta.
- * En AWS los servidores aparecen y desaparecen según el uso: ahí las llama EventBridge por /api/tareas.
+ * En AWS no hay uno así: las pide GitHub cada hora por /api/tareas (`.github/workflows/tareas.yml`).
  */
 export function startBackground() {
-  if (onAmplify()) return () => {}
+  if (onAws()) return () => {}
   let running = false
   const tick = async () => {
     if (running) return

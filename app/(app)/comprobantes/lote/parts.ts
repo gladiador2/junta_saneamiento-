@@ -1,4 +1,4 @@
-import { onAmplify } from "@/lib/db"
+import { onAws } from "@/lib/aws"
 import { hrefWith } from "@/lib/domain/links"
 import { fileParts, type PrintChoice } from "@/lib/domain/print"
 import { choiceParam, idParam, textParam, type ParamValue } from "@/lib/search-params"
@@ -6,7 +6,7 @@ import { stages } from "../filters"
 
 /** AWS corta un pedido a los 60 segundos: ahí salen de a tantas. En una computadora de la junta van todas en un solo archivo. */
 const AWS_FILE = 100
-export const fileLimit = () => (onAmplify() ? AWS_FILE : null)
+export const fileLimit = () => (onAws() ? AWS_FILE : null)
 
 /** Cuáles se eligieron en la dirección: lo comparten la pantalla y los archivos */
 export const choiceOf = (params: Record<string, ParamValue>) => ({ zoneId: idParam(params.zona), stage: choiceParam(params.clase, stages), inactive: textParam(params.inactivos) === "1", fines: textParam(params.multas) !== "0" })

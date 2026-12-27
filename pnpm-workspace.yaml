@@ -1,5 +1,8 @@
 pmOnFail: ignore
 
+# Los paquetes van en carpetas y no en enlaces: con enlaces, el adaptador de AWS avisa que «pg» y «pdfkit» pueden faltar al funcionar
+nodeLinker: hoisted
+
 minimumReleaseAgeExclude:
   - '@next/*'
   - next

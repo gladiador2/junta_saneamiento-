@@ -18,7 +18,6 @@ Las reglas que salen de una norma están en el diseño de la [primera etapa](spe
 - **Antigüedad de deudas.** Es siempre a hoy. **Costo:** para un cierre de mes hay que bajar el CSV ese día.
 - **Mora sola.** Si lo único para cobrar es mora, no se factura: sigue corriendo y va en la próxima. **Costo:** si la junta no cobra nada durante el corte, la mora sale recién al reconectar.
 - **Deuda importada sin vencimiento.** Vence el día que se carga, y la mora corre desde ahí. **Costo:** si venció antes, hay que poner la fecha en la planilla.
-- **Sin Git.** La carpeta no era un repositorio y no se creó uno. **Costo:** no hay historial para volver a una versión anterior.
 - **Revisión final.** La hizo quien escribió el código. **Costo:** menos posibilidades de ver un error propio.
 
 ## Planes y aranceles
@@ -179,10 +178,20 @@ Libro mayor, tasa ERSSAN mes por mes, «Registrar un gasto», los «Primeros pas
 - Conserva sus ajustes y sus precios. Sigue cobrando el consumo mínimo durante el corte, y «Cambio de titular» mantiene su precio hasta que alguien lo edite.
 - Los RUC desde 80 millones quedan como «Empresa o institución». **Costo:** hay que marcar a mano cuáles son entidades del Estado.
 
+## Publicación en AWS
+
+- **Sin la base de Amplify.** La base va en Neon, y se sacó todo lo que usaba la otra: su conector, la carpeta `migrations/` y el comando que la llenaba. **Costo:** para volver a ella hay que recuperarlo del historial de Git.
+- **Las claves van solo en `production`.** La vista previa de otra rama se detiene por falta de claves, así no cambia las tablas de la base de verdad. **Costo:** para ver una rama funcionando hay que darle otra base.
+- **La base se pone al día cuando ya compiló, justo antes de publicar.** **Costo:** por un momento la versión anterior trabaja con las tablas nuevas. Una migración que borre o renombre algo se reparte en dos publicaciones.
+- **Las tareas automáticas las pide GitHub**, una vez por hora, de lunes a sábado de 7 a 18. **Costo:** lo que queda sin respuesta un sábado a la tarde se reintenta el lunes; la DNIT da 72 horas.
+- **Conexiones nuevas después de 10 segundos sin uso.** Neon corta las que quedan libres y un servidor congelado no se entera. **Costo:** esa pantalla tarda un poco más.
+- **El orden alfabético lo define cada columna** (migración `0010`). Neon ordena por el código de cada letra, y dejaba al final los nombres que empiezan con acento o con ñ.
+- **El adaptador de AWS queda fijo en la 1.1.0**, porque la 1.1.1 puede no publicar. **Costo:** hay que subirlo a mano.
+- **`db:init` arma las tablas de una base de afuera solo si está vacía.** `db:seed` no trabaja con una base de afuera: sus contraseñas están a la vista en el código.
+
 ## Código
 
-- Cada junta se publica en AWS como un proyecto aparte.
-- `db:init` y `db:seed` crean la base y las tablas solo si la base es local.
+- Cada junta es un repositorio, un proyecto de Neon y una aplicación de Amplify.
 - El módulo de SIFEN quedó en varios archivos (`lib/sifen`) en lugar de uno.
 - Abrir, corregir y deshacer un período está en `closing.ts`; `periods.ts` solo consulta.
 - `documentSteps` decide qué botones se ven y el servicio lo vuelve a comprobar.
@@ -197,6 +206,5 @@ Libro mayor, tasa ERSSAN mes por mes, «Registrar un gasto», los «Primeros pas
 ## Detalles menores sin resolver
 
 - En el PDF, las letras ỹ, ẽ, ĩ, ũ y g̃ salen sin su tilde: las letras de fábrica de un PDF no las traen.
-- En Amplify, los nombres que empiezan con acento o con ñ pueden quedar al final de las listas.
 - La nota que dejó la consulta de un RUC sigue ahí si después se cambia el número.
 - En el celular, un número de factura puede cortarse en un guion, y la tabla de «Ver las lecturas» se corre de costado.

@@ -13,7 +13,10 @@ export function testDatabaseUrl(worker: number) {
   return url
 }
 
+/** Así crea Neon las suyas: con un orden que deja la Ñ y los acentos después de la Z. En las pruebas conviene la más exigente. */
+const LIKE_NEON = "template template0 encoding 'UTF8' locale_provider builtin builtin_locale 'C.UTF-8' lc_collate 'C' lc_ctype 'C'"
+
 /** Crea las bases que falten. Las migraciones las aplica cada archivo de pruebas. */
 export default async function createDatabases({ config: { maxWorkers } }: TestProject) {
-  for (let worker = 1; worker <= Number(maxWorkers); worker++) await createDatabase(testDatabaseUrl(worker).href)
+  for (let worker = 1; worker <= Number(maxWorkers); worker++) await createDatabase(testDatabaseUrl(worker).href, LIKE_NEON)
 }

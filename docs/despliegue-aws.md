@@ -1,11 +1,11 @@
 # Publicar en AWS Amplify
 
-> **Estado (27/12/2026):** este sistema nunca se publicó en AWS. La guía sigue la documentación de Amplify Gen 3, la versión que AWS sacó el 30/11/2026.
+El código está en GitHub, el sistema funciona en Amplify y los datos están en Neon, que es PostgreSQL. Una vez armado, publicar un cambio es hacer `git push`.
+
+> **Estado (27/12/2026):** este sistema todavía no se publicó en AWS. La guía sigue la documentación de Amplify Gen 3, Neon y GitHub de esa fecha.
 >
-> - **Probado en una computadora:** compila, funciona como servidor de producción y las migraciones de `migrations/` dejan la base igual que las de siempre. El adaptador oficial (1.1.0) arma el paquete, de 67 MB. Encendido solo, siguiendo las rutas de su manifiesto y con una base local, abrió todas las pantallas principales, sacó el PDF del mes y guardó un arqueo.
-> - **Sin probar:** el paquete armado en Linux y corriendo en AWS (acá fue Windows con Node 22; AWS usa Node 24), la base de Amplify (es PostgreSQL 17; acá se usó la 19) y si la DNIT contesta pedidos que llegan desde AWS. El acceso a la base es el mismo del sistema de la estación de servicio, que se probó en el emulador de Amplify y tampoco se publicó.
->
-> Por eso todo se hace primero en el ambiente `preview`, y el paso 5 decide si conviene seguir.
+> - **Probado en una computadora:** el mismo comando que corre Amplify revisó las claves, compiló, armó el paquete (62 MB) y puso al día la base. Encendido solo, el paquete abrió las pantallas principales, sacó el PDF del mes y siguió respondiendo después de congelarlo y cortarle las conexiones, que es lo que pasa en AWS cuando nadie lo usa. La base era local, creada como las de Neon.
+> - **Sin probar:** Neon de verdad, la consola de Amplify, el paquete armado en Linux con Node 24 (acá fue Windows con Node 22) y si la DNIT contesta pedidos que llegan desde AWS. Esto último decide si conviene seguir: es el paso 5.
 
 ## ¿AWS o una computadora en la junta?
 
@@ -15,70 +15,60 @@
 | Cargar lecturas desde la calle | Hay que preparar un acceso seguro | Se entra con el celular |
 | Imprimir las facturas del mes | Salen todas en un archivo | Salen en archivos de 100, porque AWS corta a los 60 segundos |
 | Se rompe el equipo | Hay que reponerlo y restaurar la copia | No depende de un equipo propio |
-| Copias de seguridad | Hay que programarlas ([cómo](../README.md#copias-de-seguridad)) | Las hace AWS |
-| Costo | El equipo y la luz | Desde USD 20 por mes ([detalle](#costos)) |
+| Copias de seguridad | Hay que programarlas ([cómo](../README.md#copias-de-seguridad)) | Neon permite volver atrás unas horas o días; las demás [hay que sacarlas](#copias-de-seguridad) |
+| Costo | El equipo y la luz | Gratis para probar; para trabajar, unos USD 25 por mes ([detalle](#costos)) |
 
-El sistema es el mismo en los dos casos, pero conviene decidirlo antes de empezar. Después solo se puede llevar el padrón: cada conexión con lo que debe, su saldo a favor y su última lectura (Socios → «CSV» y, en el nuevo, «Importar»). Las facturas y los cobros quedan en el anterior.
+El sistema y la base son los mismos en los dos casos. Se puede empezar en uno y pasar al otro con una [copia](#copias-de-seguridad), sin perder nada.
 
 ## Qué hace falta
 
-- Una cuenta de AWS. Para probar alcanza el plan gratuito de Amplify, Basic: 100 horas de base por mes, y la pausa si pasa una semana sin uso. Para trabajar hace falta **Pro** o **Pro Plus**.
-- En la computadora: Node.js 22 o posterior, `corepack enable` y la [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). Tiene que responder `aws amplifygen3 help`.
-- La sesión iniciada con `aws login`: abre el navegador, pregunta la región y dura hasta 12 horas.
+- Una cuenta en AWS, una en [Neon](https://console.neon.tech) y la de GitHub donde está el proyecto. Para probar alcanzan los planes gratuitos.
+- El proyecto en la computadora, con `corepack pnpm install` hecho.
 - De la junta: los datos del timbrado, el certificado `.p12` con su contraseña y el CSC. El CSC de prueba y el de producción son distintos.
-- Una región. Amplify no está en São Paulo; la guía usa N. Virginia (`us-east-1`).
 
 Los comandos son para PowerShell, desde la carpeta del proyecto.
 
-## 1. Una carpeta por junta
+## 1. El código en GitHub
 
-Cada junta es una aplicación aparte, con su base y su dirección. El nombre está en `amplify.jsonc` y no se puede repetir en la cuenta de AWS. Para sumar otra junta, copiar el proyecto sin las claves ni lo propio de esta computadora:
+Amplify publica lo que está en la rama `main` de GitHub.
 
-```powershell
-robocopy . ..\junta-nueva /E /XD node_modules .next .amplify .secrets /XF .env.local amplify.local.json
-```
+Si el repositorio es público, cualquiera puede leer el código. No lleva claves ni datos de la junta, pero conviene hacerlo privado: en GitHub, **Settings** → al final, **Danger Zone** → **Change visibility**.
 
-En la carpeta nueva, cambiar `name`: hasta 40 letras minúsculas, números, puntos y guiones. Por ejemplo, `agua-san-roque`.
+## 2. La base en Neon
 
-## 2. Publicar una prueba
-
-```powershell
-aws amplifygen3 deploy --region us-east-1 --logs
-```
-
-- Crea la aplicación y la base, aplica las migraciones, compila en AWS y publica en `preview`. Al terminar muestra la dirección.
-- Sube la carpeta sin lo que ignora Git: `.env.local` no viaja.
-- La primera vez tiene que ser así: publicar con `git push` no crea la base.
-
-## 3. Las dos claves
-
-| Nombre | Para qué | Cómo inventarla |
-|---|---|---|
-| `CLAVE_SECRETOS` | Cifra el certificado, su contraseña y el CSC, que se guardan en la base | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
-| `TAREAS_CLAVE` | Es lo que presenta EventBridge para correr las tareas automáticas | `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` |
+1. En la [consola de Neon](https://console.neon.tech), **New Project**:
+   - **Region:** AWS US East (N. Virginia). Después no se puede cambiar, y tiene que ser la misma de Amplify para que cada pantalla no tarde.
+   - **Postgres version:** 19, la que se usó en las pruebas. Está dentro de **Services**, al abrir **Postgres database**.
+2. **Connect** → con **Connection pooling** prendido, copiar la dirección que empieza con `postgresql://`. Lleva la contraseña adentro: no mandarla por chat ni por correo.
+3. Crear la junta desde la computadora. El primer comando pide esa dirección:
 
 ```powershell
-aws amplifygen3 var set CLAVE_SECRETOS --secret --env preview
-aws amplifygen3 var set TAREAS_CLAVE --secret --env preview
-aws amplifygen3 deploy --logs
-```
-
-Los dos primeros piden el valor sin mostrarlo, y rige desde la publicación siguiente. AWS no lo vuelve a mostrar: guardar las dos en un administrador de contraseñas. Si se pierde `CLAVE_SECRETOS` no se pierde ningún dato, pero hay que volver a cargar el certificado y el CSC.
-
-## 4. Crear la junta
-
-La base empieza vacía. `db:init` pregunta los datos de la junta y da el usuario que la administra, con una contraseña provisoria:
-
-```powershell
-corepack pnpm install
-$env:DATABASE_URL = aws amplifygen3 db token --env preview --output text --query uri
+$env:DATABASE_URL = Read-Host "Dirección de Neon"
 corepack pnpm db:init
 Remove-Item Env:DATABASE_URL
 ```
 
-El permiso dura hasta una hora. **No usar `db:migrate` ni `db:seed` contra esta base:** las migraciones las aplica Amplify, y los datos de ejemplo son para una base local.
+`db:init` arma las tablas, pregunta los datos de la junta y muestra **una sola vez** la contraseña provisoria de quien la administra.
 
-Después, en la dirección que mostró el paso 2, cambiar la contraseña en Mi cuenta y seguir los «Primeros pasos» del Resumen.
+## 3. Las claves
+
+| Nombre | Para qué | De dónde sale |
+|---|---|---|
+| `DATABASE_URL` | Entrar a la base | La dirección del paso 2 |
+| `CLAVE_SECRETOS` | Cifra el certificado, su contraseña y el CSC, que se guardan en la base | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `TAREAS_CLAVE` | La presenta GitHub para correr las tareas automáticas | `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` |
+
+Guardar las tres en un administrador de contraseñas. Si se pierde `CLAVE_SECRETOS` no se pierde ningún dato, pero hay que volver a cargar el certificado y el CSC.
+
+## 4. La aplicación en Amplify
+
+1. Entrar a la [consola de Amplify](https://us-east-1.console.aws.amazon.com/amplifygen3/home) y ver que arriba a la derecha diga **N. Virginia**.
+2. **Deploy from GitHub** → **Install Amplify on your GitHub account** → **Only select repositories**, y elegir este.
+3. Elegir el repositorio y completar **Branch** `main`, **App name** `junta-saneamiento` (el mismo que está en `amplify.jsonc`) y **Root directory** `./`. Lo demás queda como está, sin cargar variables. **Create and Deploy**.
+4. **Esta primera publicación falla a propósito** con «Falta DATABASE_URL y CLAVE_SECRETOS». Las claves van en el paso siguiente porque ese formulario no aclara a qué ambientes se las da.
+5. **Environment variables** → **Add** → **Manual**. Cargar las tres del paso 3, una por una: **Key**, **Value** sin comillas, marcar **Secret** y dejar elegido **solo `production`**. Después, **Save**.
+6. En el mensaje que aparece, **Redeploy** y elegir `production`. Si no aparece: **Deployments** → **New deployment** → **Deploy**. Tarda entre 5 y 10 minutos.
+7. Abrir la dirección `https://….amplify.app`, entrar con el usuario del paso 2, cambiar la contraseña en Mi cuenta y seguir los «Primeros pasos» del Resumen.
 
 ## 5. Comprobar que la DNIT contesta
 
@@ -91,86 +81,123 @@ No sabemos si la DNIT atiende pedidos que llegan desde AWS. **Si no los atiende,
 
 ## 6. Tareas automáticas
 
-Lo que se emite sale a la DNIT en el momento. Lo que quedó sin respuesta necesita otro intento, y en AWS no hay un programa siempre prendido que lo haga: lo pide EventBridge. La DNIT da 72 horas, así que alcanza con una vez por hora en horario de oficina.
+Lo que se emite sale a la DNIT en el momento. Lo que quedó sin respuesta necesita otro intento, y en AWS no hay un programa siempre prendido que lo haga. Lo pide GitHub una vez por hora, de 7 a 18, de lunes a sábado: alcanza, porque la DNIT da 72 horas.
 
-En la consola de EventBridge:
+En el repositorio, **Settings** → **Secrets and variables** → **Actions**:
 
-1. **Conexión**, de tipo clave de API: nombre `Authorization` y valor `Bearer ` seguido de la `TAREAS_CLAVE`.
-2. **Destino de API** con esa conexión: método `POST` y dirección `https://DIRECCIÓN/api/tareas`.
-3. **Regla programada** `cron(0 10-21 ? * MON-SAT *)` hacia ese destino, con **0 reintentos**. La hora va en UTC: son las 7 a 18 de Paraguay, de lunes a sábado.
+1. Pestaña **Secrets** → **New repository secret**: nombre `TAREAS_CLAVE` y el mismo valor que en Amplify.
+2. Pestaña **Variables** → **New repository variable**: nombre `DIRECCION` y la dirección del sistema, `https://….amplify.app`.
+3. Para probarlo, en **Actions** → **Tareas automáticas** → **Run workflow**. Tiene que quedar en verde.
 
-EventBridge espera la respuesta cinco segundos; si el envío tarda más, lo da por fallado aunque termine bien. Por eso no conviene que reintente.
+En un repositorio público, GitHub apaga las tareas programadas si pasan 60 días sin cambios.
 
-En `preview` no hace falta: alcanza con el botón «Enviar ahora» de Comprobantes SIFEN.
+## 7. Para trabajar de verdad
 
-## 7. Producción
-
-1. En la consola, pasar Amplify al plan **Pro** o **Pro Plus**. Con el gratuito la publicación falla, porque `amplify.jsonc` pide guardar una semana de copias.
-2. Encender el cobro por excedentes. **Sin eso, al terminarse las horas incluidas la base se pausa y el sistema deja de funcionar** hasta que alguien corra `aws amplifygen3 backend resume`.
-3. Publicar: `aws amplifygen3 deploy --env production --logs`
-4. Repetir los pasos 3, 4 y 6 con `--env production` y **otras claves**. Es otra base y otra dirección: lo que se cargó en `preview` no pasa.
-5. En Ajustes → Facturación electrónica, cargar el CSC de producción y pasar «Ambiente» a Producción. Si el punto de expedición ya se usó con otro sistema, poner el número siguiente en «Numeración».
-6. Para una dirección propia, `aws amplifygen3 domain add agua.ejemplo.com.py --env production`. El certificado HTTPS lo pone AWS.
+1. **Pasar Amplify al plan Pro:** **Amplify plan** → **Manage plan** → **Upgrade to Pro**. El gratuito incluye 5 horas de procesador por mes, entre publicar y funcionar, y **al terminarse el sistema se apaga hasta el mes siguiente**. Con Pro son 100 y se puede habilitar el cobro por lo que se pase, que viene apagado. Cuánto va gastado se ve en [Usage](https://console.aws.amazon.com/amplifygen3/plan/usage).
+2. **Pasar Neon al plan Launch** y subir a 7 días lo que se puede volver atrás: **Settings** → **Postgres** → **History window**.
+3. **Empezar con una base limpia** si en la de prueba se cargaron cosas: otro proyecto en Neon, `db:init`, y en Amplify borrar `DATABASE_URL` y agregarla de nuevo, porque una clave guardada no se puede editar. Después, **Redeploy**.
+4. En Ajustes → Facturación electrónica, cargar el CSC de producción y pasar «Ambiente» a Producción. Si el punto de expedición ya se usó con otro sistema, poner el número siguiente en «Numeración».
+5. Para una dirección propia, **Domains** → **Add custom domain**. El certificado HTTPS lo pone AWS. Después, cambiar `DIRECCION` en GitHub.
 
 ## Publicar cambios
 
 ```powershell
-aws amplifygen3 deploy --env production --logs
+git add -A
+git commit -m "Qué cambió"
+git push
 ```
 
-- Una vez por cada carpeta, y antes en `preview`. Hacerlo cuando nadie esté emitiendo.
-- Primero se aplican las migraciones: si una falla, sigue andando la versión anterior.
-- Las migraciones se crean con `corepack pnpm db:generate`, que agrega también la copia de `migrations/`. **Una ya publicada no se edita nunca:** Amplify la reconoce por su contenido y rechaza la publicación.
+Amplify compila, pone al día la base y publica. Se sigue en **Deployments**.
+
+- Hacerlo cuando nadie esté emitiendo, y antes correr `corepack pnpm test` y `corepack pnpm typecheck`.
+- La base se cambia recién cuando todo compiló. Si algo falla, esa versión no se publica.
+- Las migraciones se crean con `corepack pnpm db:generate`. **Una ya publicada no se edita nunca:** se agrega otra.
+- **Volver a la versión anterior:** **Deployments** → la que está activa → **Actions** → **Rollback**. No deshace los cambios de la base.
+- **Otras ramas:** Amplify intenta una vista previa de cada una y se detiene por falta de claves, a propósito: así, probar una rama no cambia la base de verdad. Para que funcionen, cargar en `preview` la dirección de **otra** base. Para que ni lo intente, poner `[skip ci]` en el mensaje del commit.
+- Cada publicación gasta horas del plan.
 
 ## Copias de seguridad
 
-En producción AWS guarda la última semana, y se puede volver a cualquier momento de ella:
+Neon permite volver a cualquier momento de las últimas 6 horas con el plan gratuito, y de hasta 7 días con Launch: **Postgres database** → **Backup & Restore**. Pisa la base en uso, y deja la que estaba guardada como una rama aparte.
+
+Es poco para una contabilidad. Al menos una vez por mes, sacar además una copia propia y guardarla donde entre solo la administración: tiene los datos personales de los socios. Hace falta PostgreSQL 19 en la computadora:
 
 ```powershell
-aws amplifygen3 backend restore-window
-aws amplifygen3 backend restore --restore-to-time 2027-01-15T15:00:00Z
+$env:Path += ";C:\Program Files\PostgreSQL\19\bin"
+New-Item -ItemType Directory -Force C:\respaldos | Out-Null
+$direccion = Read-Host "Dirección de Neon, con Connection pooling apagado"
+pg_dump -Fc -d $direccion -f "C:\respaldos\junta-$(Get-Date -Format yyyy-MM-dd).dump"
 ```
 
-La hora va en UTC, tres más que en Paraguay. Lo restaurado queda en una base aparte, como una rama `production-…`: la que está en uso no se toca. Practicarlo una vez antes de necesitarlo.
-
-Una semana es poco para una contabilidad. Una vez por mes, guardar además una copia propia fuera de la carpeta del proyecto, donde entre solo la administración: tiene los datos personales de los socios. Con PostgreSQL 17 o posterior en la computadora:
+Para restaurarla, siempre en un proyecto nuevo de Neon:
 
 ```powershell
-New-Item -ItemType Directory -Force C:\respaldos
-node -e "require('fs').writeFileSync('C:/respaldos/raices.pem', require('tls').rootCertificates.join('\n'))"
-$env:SSL_CERT_FILE = "C:\respaldos\raices.pem"
-aws amplifygen3 db dump --env production --pg-dump "C:\Program Files\PostgreSQL\19\bin\pg_dump.exe" --output-file C:\respaldos\junta-2027-01.sql
+$direccion = Read-Host "Dirección de la base nueva, con Connection pooling apagado"
+pg_restore --no-owner -d $direccion C:\respaldos\junta-2027-01-15.dump
 ```
 
-La segunda y la tercera línea le dan a PostgreSQL los certificados con los que comprueba que habla con AWS: en Windows no los encuentra solo.
+Después, cambiar `DATABASE_URL` en Amplify como en el paso 7. Lo que se emitió después de esa copia ya lo tiene la DNIT: antes de volver a facturar, poner el número siguiente en Ajustes → Facturación electrónica → Numeración. Practicarlo una vez antes de necesitarlo.
+
+**Para pasar de una computadora a AWS, o al revés,** es lo mismo: copia de un lado, restaurar en el otro y usar la misma `CLAVE_SECRETOS`.
 
 ## Costos
 
-Precios publicados en diciembre de 2026, **por cuenta de AWS y no por junta**: Pro, USD 20 por mes con 300 horas de base y hasta 10 juntas; Pro Plus, USD 45 con 600 horas y hasta 20. Cada hora de más cuesta USD 0,10. La base se duerme a los cinco minutos sin uso, y dormida no gasta.
+Precios publicados en diciembre de 2026:
 
-Con 8 horas de oficina durante 22 días, más las tareas automáticas, cada junta usa como máximo unas 190 horas por mes:
+| | Para probar | Para trabajar |
+|---|---|---|
+| Amplify | Basic, gratis | Pro, USD 20 por mes **por cuenta de AWS**, hasta 50 aplicaciones |
+| Neon | Free, gratis | Launch, sin mínimo: unos USD 5 por mes **por junta** |
+| GitHub | Gratis | Gratis |
 
-| Juntas en la cuenta | Horas por mes | Pro | Pro Plus |
-|---|---|---|---|
-| 1 | 190 | USD 20 | USD 45 |
-| 3 | 570 | USD 47 | USD 45 |
-| 10 | 1.900 | USD 180 | USD 175 |
-| 20 | 3.800 | No las admite | USD 365 |
+- **Neon** cobra USD 0,106 por hora de cómputo y USD 0,35 por GB guardado. La base se duerme a los cinco minutos sin uso, y dormida no gasta. Con 8 horas de oficina durante 22 días, más las tareas automáticas, son unas 48 horas de cómputo por mes. El plan gratuito incluye 100 y 1 GB: alcanza para una junta, pero si se terminan las horas la base se detiene hasta el mes siguiente.
+- **Amplify** cobra lo que pase de lo incluido en Pro a USD 0,12 por hora de procesador, solo si se habilita. Cuánto gasta una junta no lo sabemos hasta usarlo: mirarlo el primer mes.
+- **Repositorio privado:** el plan gratuito de GitHub incluye unos 2.000 minutos por mes para las tareas; estas usan unos 300.
 
-Aparte van el dominio y los registros.
+Aparte va el dominio, si se quiere uno.
 
-El cupo de pedidos no preocupa. El sistema hace uno por pantalla y uno por cada cosa que se guarda, más unos 20 la primera vez que se abre en un equipo; con la pantalla quieta no hace ninguno. Una junta de 500 socios rondaría los 10.000 por mes, y Pro incluye un millón para toda la cuenta. Si se pasan los tres millones, AWS apaga los sitios hasta el mes siguiente o hasta subir de plan.
+## Otra junta
+
+Cada junta es un repositorio, un proyecto de Neon y una aplicación de Amplify. Crear en GitHub un repositorio privado y vacío, y después:
+
+```powershell
+git clone https://github.com/USUARIO/ESTE-REPOSITORIO.git ..\junta-nueva
+cd ..\junta-nueva
+git remote rename origin original
+git remote add origin https://github.com/USUARIO/junta-nueva.git
+```
+
+Cambiar `name` en `amplify.jsonc` por el de la aplicación nueva, con minúsculas, números y guiones (por ejemplo, `agua-san-roque`), y subirlo:
+
+```powershell
+git commit -am "Nombre de la junta"
+git push -u origin main
+corepack pnpm install
+```
+
+Seguir desde el paso 2, con **otras claves**. Para llevarle una versión nueva del sistema:
+
+```powershell
+git pull --no-rebase original main
+git push
+```
 
 ## Si algo falla
 
-- **Al empaquetar en Windows aparece «EPERM… symlink»:** falta `nodeLinker: hoisted`, que `amplify.jsonc` agrega al instalar en AWS. Acá solo hace falta para probar el empaquetado en una copia del proyecto.
-- **«Cannot find module pg» o «pdfkit» al funcionar:** es lo mismo; revisar que la línea `install` de `amplify.jsonc` siga como estaba.
-- **Registro del sistema:** `aws amplifygen3 logs get --env production --follow`
-- **Registro de una publicación:** el mismo comando con `--log-type deployment`
-- **Compila y falla con «Routing rules contain…»:** es [un error del adaptador 1.1.1](https://github.com/aws-amplifygen3/amplifygen3/issues/229). Por eso `amplify.jsonc` fija la 1.1.0. Una posterior, probarla antes en `preview`.
-- **¿Se pueden leer las tablas desde afuera?** Amplify publica por su cuenta una API sobre la base. Las tablas nacen cerradas y el sistema no la usa. Para comprobar que sigan así: `aws amplifygen3 db lint --env production --level error`. En una migración nunca hay que darles permisos (`grant`) a `anon` ni a `authenticated`.
+- **Dónde mirar:** lo que pasó al publicar está en **Deployments** → esa publicación. Lo que pasa mientras funciona, en **Logs** → `production` → **Runtime**.
+- **El repositorio no aparece al crear la aplicación:** en GitHub, **Settings** de la cuenta → **Applications** → **Configure**, y sumarlo a los que ve Amplify.
+- **«Falta DATABASE_URL…» en `production`:** la clave no se guardó, o quedó en otro ambiente.
+- **«DATABASE_URL tiene que ser solo la dirección»:** se copió con comillas o con `psql` adelante.
+- **«No se pudo entrar a la base…»:** la contraseña cambió o la dirección se cortó al pegarla. Copiarla de nuevo desde **Connect**.
+- **Compila y falla con «Routing rules contain…»:** es [un error del adaptador 1.1.1](https://github.com/aws-amplifygen3/amplifygen3/issues/229). Por eso `scripts/aws.ts` fija la 1.1.0.
+- **«Cannot find module pg» o «pdfkit» al funcionar:** revisar que `pnpm-workspace.yaml` siga con `nodeLinker: hoisted`.
+- **La primera pantalla después de un rato tarda más:** la base estaba dormida. Es normal.
 - **Una nota o una factura suelta queda en «Pendiente»:** la documentación no dice si AWS siempre termina el trabajo que sigue después de responder, que es cuando salen. Si queda a medias, sale con la tarea programada o con «Enviar ahora». Las facturas del mes no dependen de eso: la pantalla espera el envío.
 
 ## De dónde sale cada dato
 
-Guía de AWS, consultada en diciembre de 2026: [versiones de Next.js](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-supported-features.html), [límites](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.md), [`amplify.jsonc`](https://docs.aws.amazon.com/amplify/latest/userguide/yml-specification-syntax.html), [claves](https://docs.aws.amazon.com/amplify/latest/userguide/environment-secrets.md), [base de datos](https://docs.aws.amazon.com/amplify/latest/userguide/backend-database-connect.md), [permisos de las tablas](https://docs.aws.amazon.com/amplify/latest/userguide/backend-rls.md), [migraciones y publicación](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-backend.md), [copias](https://docs.aws.amazon.com/amplify/latest/userguide/backend-backups.md), [dominios](https://docs.aws.amazon.com/amplify/latest/userguide/custom-domains.md), [precios](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.md) y [destinos de EventBridge](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-api-destinations.html).
+Consultado en diciembre de 2026.
+
+- **Amplify:** [crear la aplicación](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-your-app-app.md), [variables](https://docs.aws.amazon.com/amplify/latest/userguide/setting-env-vars.md), [publicar con cada `push`](https://docs.aws.amazon.com/amplify/latest/userguide/continuous-deployment.md), [vistas previas](https://docs.aws.amazon.com/amplify/latest/userguide/pr-previews.md), [volver atrás](https://docs.aws.amazon.com/amplify/latest/userguide/instant-rollback.md), [dominios](https://docs.aws.amazon.com/amplify/latest/userguide/custom-domains.md), [límites](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.md) y [precios](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.md).
+- **Neon:** [proyectos](https://neon.com/docs/manage/projects), [conexión](https://neon.com/docs/connect/connection-pooling), [volver atrás](https://neon.com/docs/introduction/branch-restore), [copias con pg_dump](https://neon.com/docs/manage/backup-pg-dump) y [planes](https://neon.com/docs/introduction/plans).
+- **GitHub:** [visibilidad](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility), [claves](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions) y [tareas programadas](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule).

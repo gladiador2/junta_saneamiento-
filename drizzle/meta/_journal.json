@@ -71,6 +71,13 @@
       "when": 1798388381200,
       "tag": "0009_aviso_otras_deudas",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798402407563,
+      "tag": "0010_orden_alfabetico",
+      "breakpoints": true
     }
   ]
 }

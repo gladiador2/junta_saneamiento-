@@ -1,1 +1,0 @@
-ALTER TABLE "settings" ALTER COLUMN "cut_charge" SET DEFAULT 'nada';

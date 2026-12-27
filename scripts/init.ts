@@ -14,7 +14,7 @@ const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"
 /** Prepara una base vacía para empezar a trabajar: pregunta los datos de la junta y crea el usuario que la administra. */
 async function main() {
   config({ path: ".env.local", quiet: true })
-  const { name: database } = await prepareDatabase()
+  const database = await prepareDatabase()
   if (await findSettings()) throw new Error(`La base ${database} ya tiene una junta`)
   console.log(`Vas a crear la junta en la base ${database}`)
 

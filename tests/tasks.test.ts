@@ -56,7 +56,7 @@ describe("tareas de un servidor siempre prendido", () => {
     stop(); report.mockRestore()
   })
   it("en AWS no: el servidor se congela entre pedidos", async () => {
-    vi.useFakeTimers(); vi.stubEnv("AMPLIFY_BACKEND_BRANCH_ARN", "arn:aws:amplifygen3:x")
+    vi.useFakeTimers(); vi.stubEnv("EN_AWS", "1")
     startBackground()
     await vi.advanceTimersByTimeAsync(60 * 60_000)
     expect(tasks).not.toHaveBeenCalled()

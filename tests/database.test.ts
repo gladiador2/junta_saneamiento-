@@ -1,59 +1,52 @@
-import { readdir, readFile } from "node:fs/promises"
 import { sql } from "drizzle-orm"
-import { Client, type PoolConfig } from "pg"
+import { Client } from "pg"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { connectionConfig, getDb } from "@/lib/db"
-import { amplifyMigrations } from "@/lib/db/amplify"
-import { accounts, fees, journalEntries, journalLines, periods, settings } from "@/lib/db/schema"
+import { directAddress, migrateDatabase, prepareDatabase } from "@/lib/db/prepare"
+import { accounts, fees, journalEntries, journalLines, periods, settings, zones } from "@/lib/db/schema"
 import { hasWords } from "@/lib/db/search"
+import { listZones } from "@/lib/services/catalog"
 import { clear, migrated } from "./helpers"
 
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
 
-/** Lo que Amplify le deja al servidor en las variables. Las claves son inventadas. */
-function onAmplify() {
-  const values = {
-    AMPLIFY_BACKEND_BRANCH_ARN: "arn:aws:amplifygen3:us-east-1:111122223333:app/junta-saneamiento/environment/production/branch/production",
-    AMPLIFY_DATABASE_HOST: "base.ejemplo.aws", AMPLIFY_DATABASE_PORT: "5432", AMPLIFY_DATABASE_NAME: "junta",
-    AWS_ACCESS_KEY_ID: "PRUEBA", AWS_SECRET_ACCESS_KEY: "prueba",
-  }
-  for (const [name, value] of Object.entries(values)) vi.stubEnv(name, value)
-}
-const password = (config: PoolConfig) => (config.password as () => Promise<string>)()
+/** Como la muestra Neon, con una clave inventada */
+const NEON = "postgresql://junta_owner:una%2Fclave@ep-rio-claro-123456-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 
 describe("conexión a la base", () => {
-  it("en un servidor propio usa DATABASE_URL, y sin ella explica qué falta", () => {
+  it("usa DATABASE_URL, y sin ella explica dónde ponerla", () => {
     expect(connectionConfig()).toMatchObject({ connectionString: process.env.DATABASE_URL })
     vi.stubEnv("DATABASE_URL", "")
-    expect(() => connectionConfig()).toThrow(".env.example")
+    expect(() => connectionConfig()).toThrow(/\.env\.example.*Amplify/)
   })
-  it("entiende la dirección que imprime AWS para entrar desde otra computadora", () => {
-    vi.stubEnv("DATABASE_URL", "postgresql://amplify_admin:permiso%2F1@base.ejemplo.aws:5432/junta?sslrootcert=system")
-    const client = new Client(connectionConfig())
-    expect(client).toMatchObject({ host: "base.ejemplo.aws", user: "amplify_admin", password: "permiso/1", database: "junta" })
-    // Siempre cifrada y controlando el certificado, que es lo que pide «system»
-    expect((client as unknown as { ssl: unknown }).ssl).toEqual({})
+  it("toma la dirección tal como la da Neon, siempre cifrada y controlando el certificado", () => {
+    const warned = vi.spyOn(process, "emitWarning").mockImplementation(() => {})
+    for (const address of [NEON, ` ${NEON}\n`, NEON.replace("sslmode=require", "sslmode=verify-full&sslrootcert=system")]) {
+      vi.stubEnv("DATABASE_URL", address)
+      const client = new Client(connectionConfig())
+      expect(client).toMatchObject({ host: "ep-rio-claro-123456-pooler.us-east-1.aws.neon.tech", user: "junta_owner", password: "una/clave", database: "neondb" })
+      // Sin ninguna excepción: el certificado se controla
+      expect((client as unknown as { ssl: unknown }).ssl).toEqual({})
+    }
+    expect(warned).not.toHaveBeenCalled()
   })
-  it("en Amplify entra con un permiso de corta duración, siempre por una conexión cifrada", async () => {
-    onAmplify()
-    const clock = vi.spyOn(Date, "now"), asked: string[] = []
-    vi.stubGlobal("fetch", async (url: string | URL | Request) => {
-      asked.push(String(url instanceof Request ? url.url : url))
-      return Response.json({ access_token: `permiso-${asked.length}`, expires_in: 900 })
-    })
-    const config = connectionConfig()
-    // Con la del archivo también cargada, manda la de Amplify
-    expect(config).toMatchObject({ host: "base.ejemplo.aws", port: 5432, database: "junta", user: "amplify_admin", ssl: { rejectUnauthorized: true } })
-    expect(config.connectionString).toBeUndefined()
-    expect([await password(config), await password(config)]).toEqual(["permiso-1", "permiso-1"])
-    expect(asked).toEqual([expect.stringContaining("us-east-1")])
-    // Vencido, pide otro
-    clock.mockReturnValue(Date.now() + 3_600_000)
-    expect(await password(config)).toBe("permiso-2")
+  it("si se pegó el comando entero en lugar de la dirección, lo dice", () => {
+    vi.stubEnv("DATABASE_URL", `psql '${NEON}'`)
+    expect(() => connectionConfig()).toThrow("desde postgresql://")
   })
-  it("si falta un dato de la base de Amplify lo dice, en vez de intentar con otra", () => {
-    onAmplify(); vi.stubEnv("AMPLIFY_DATABASE_HOST", "")
-    expect(() => connectionConfig()).toThrow("AMPLIFY_DATABASE_HOST")
+  it("en AWS, después de una pausa, no usa las conexiones de antes: Neon las corta y el servidor congelado no se entera", async () => {
+    const start = Date.now(), clock = vi.spyOn(Date, "now"), at = (seconds: number) => clock.mockReturnValue(start + seconds * 1000)
+    const pid = async (db = getDb()) => (await db.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)).rows[0].pid
+    at(0)
+    const first = await pid()
+    // En una computadora de la junta el servidor no se congela: el mismo pool alcanza
+    at(60); expect(await pid()).toBe(first)
+    vi.stubEnv("EN_AWS", "1")
+    at(65); expect(await pid()).toBe(first)
+    const running = getDb()
+    at(80); expect(await pid()).not.toBe(first)
+    // Lo que ya estaba trabajando con las de antes sigue sin error
+    expect(await pid(running)).toBe(first)
   })
   it("si la base corta las conexiones libres, el servidor sigue andando", async () => {
     const report = vi.spyOn(console, "error").mockImplementation(() => {})
@@ -67,17 +60,54 @@ describe("conexión a la base", () => {
   })
 })
 
-describe("migraciones para Amplify", () => {
-  it("la carpeta que lee Amplify tiene las mismas que usa el sistema, en el mismo orden", async () => {
-    const expected = await amplifyMigrations()
-    const names = (await readdir("migrations")).sort()
-    expect(names).toEqual(expected.map((row) => row.name))
-    expect(names[0]).toMatch(/^\d{14}_inicial\.sql$/)
-    for (const { name, text } of expected) expect(await readFile(`migrations/${name}`, "utf8"), name).toBe(text)
+describe("poner al día la base", () => {
+  /** Hace algo con una base recién creada y vacía, que después se borra */
+  async function withNewDatabase(work: (address: URL, tables: () => Promise<number>) => Promise<void>) {
+    const url = new URL(process.env.DATABASE_URL!), name = `${url.pathname.slice(1)}_nueva`, server = new Client({ connectionString: url.href })
+    url.pathname = `/${name}`
+    await server.connect()
+    await server.query(`drop database if exists ${name} with (force)`); await server.query(`create database ${name}`)
+    const tables = async () => {
+      const client = new Client({ connectionString: url.href })
+      await client.connect()
+      try { return (await client.query("select count(*)::int as n from information_schema.tables where table_schema = 'public'")).rows[0].n } finally { await client.end() }
+    }
+    try { await work(url, tables) } finally { await server.query(`drop database ${name} with (force)`); await server.end() }
+  }
+
+  it("en Neon va por la conexión directa: la que agrupa conexiones no es para cambiar tablas", () => {
+    expect(directAddress(NEON)).toBe(NEON.replace("-pooler", ""))
+    const own = "postgresql://postgres:clave@localhost:5432/junta-pooler.2"
+    expect(directAddress(own)).toBe(own)
   })
-  it("ninguna se aplica dos veces por llevar otra firma: siempre con el mismo fin de línea", async () => {
-    for (const name of await readdir("migrations")) expect(await readFile(`migrations/${name}`, "utf8"), name).not.toContain("\r")
-    expect(await readFile(".gitattributes", "utf8")).toMatch(/^migrations\/\*\.sql text eol=lf$/m)
+  it("arma las tablas de una base vacía, y dos publicaciones a la vez no se pisan", () => withNewDatabase(async (url, tables) => {
+    vi.stubEnv("DATABASE_URL", url.href)
+    await Promise.all([migrateDatabase(), migrateDatabase()])
+    expect(await tables()).toBeGreaterThan(20)
+  }))
+  it("para crear la junta arma una base vacía aunque esté afuera, pero a una en uso no la toca", () => withNewDatabase(async (url, tables) => {
+    // Esta misma computadora, escrita de una forma que el sistema no reconoce como propia
+    url.hostname = "LOCALHOST"
+    vi.stubEnv("DATABASE_URL", url.href)
+    expect(await prepareDatabase()).toBe(`${url.pathname.slice(1)} de LOCALHOST`)
+    const built = await tables(), client = new Client({ connectionString: url.href })
+    expect(built).toBeGreaterThan(20)
+    // Como si le faltara una migración: eso lo hace la publicación, no quien vuelve a correr db:init
+    await client.connect()
+    await client.query("delete from drizzle.__drizzle_migrations"); await client.end()
+    await prepareDatabase()
+    expect(await tables()).toBe(built)
+  }))
+})
+
+describe("orden alfabético", () => {
+  beforeAll(migrated)
+  beforeEach(clear)
+
+  it("es el del español aunque la base se haya creado con otro, como las de Neon", async () => {
+    const names = ["Ávalos", "Benítez", "Núñez", "Ñandú", "ocampos", "Óscar", "Zárate"]
+    await getDb().insert(zones).values(names.toReversed().map((name) => ({ name })))
+    expect((await listZones()).map((zone) => zone.name)).toEqual(names)
   })
 })
 

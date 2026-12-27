@@ -2,7 +2,7 @@
 
 Padrón de socios, lecturas, facturación electrónica (SIFEN), cobros y arqueo de caja, avisos y cortes, contrato y papeles de la asamblea, 80 reportes, tasa ERSSAN y contabilidad. Cada junta tiene su propia instalación, con su logo, sus precios y su base de datos.
 
-Está hecho con Next.js 16, PostgreSQL y Drizzle. Funciona en una computadora de la junta o en AWS Amplify ([cuál conviene y cómo publicarlo](docs/despliegue-aws.md)).
+Está hecho con Next.js 16, PostgreSQL y Drizzle. Funciona en una computadora de la junta, o en AWS Amplify con la base en Neon ([cuál conviene y cómo publicarlo](docs/despliegue-aws.md)).
 
 ## Puesta en marcha
 
@@ -55,7 +55,7 @@ Para instalar una versión nueva: sacar una copia, detener el sistema, reemplaza
 
 ## Copias de seguridad
 
-En una computadora de la junta **el sistema no las hace solo**: hay que programarlas. En AWS las hace Amplify.
+**El sistema no las hace solo:** hay que programarlas. Con la base en Neon, los comandos son [otros](docs/despliegue-aws.md#copias-de-seguridad).
 
 Para sacar una, en PowerShell:
 
@@ -73,7 +73,7 @@ Para restaurar, siempre en una base nueva:
 
 ```powershell
 createdb -U postgres junta_restaurada
-pg_restore -U postgres -d junta_restaurada C:\respaldos\junta-2027-01-15.dump
+pg_restore -U postgres --no-owner -d junta_restaurada C:\respaldos\junta-2027-01-15.dump
 ```
 
 Después, cambiar el nombre de la base en `DATABASE_URL` y reiniciar el sistema. Lo que se emitió después de esa copia ya lo tiene la DNIT, que rechaza un número repetido: antes de volver a facturar, poner el número siguiente en Ajustes → Facturación electrónica → Numeración. Practicar todo esto una vez antes de necesitarlo.
@@ -145,7 +145,7 @@ Factura (tipo 1), nota de crédito (5) y nota de débito (6): XML v150, firma, Q
 
 - Viene apagado y en ambiente de prueba. Apagado, los comprobantes se numeran y esperan.
 - El certificado, su contraseña y el CSC se cargan en Ajustes y se guardan en la base, cifrados con `CLAVE_SECRETOS`.
-- El envío sale al emitir: de a uno, o por lote desde diez pendientes. Lo que queda sin respuesta se reintenta solo: en un servidor propio, a los 20 segundos de arrancar y cada cinco minutos (`lib/background.ts`); en AWS, cuando EventBridge llama a `POST /api/tareas` con `Authorization: Bearer TAREAS_CLAVE`.
+- El envío sale al emitir: de a uno, o por lote desde diez pendientes. Lo que queda sin respuesta se reintenta solo: en un servidor propio, a los 20 segundos de arrancar y cada cinco minutos (`lib/background.ts`); en AWS, cuando GitHub llama a `POST /api/tareas` una vez por hora (`.github/workflows/tareas.yml`).
 - La numeración es propia de cada timbrado. Un comprobante de un timbrado viejo no se firma hasta volver a poner ese timbrado.
 
 ## Comandos
@@ -154,9 +154,10 @@ Factura (tipo 1), nota de crédito (5) y nota de débito (6): XML v150, firma, Q
 |---|---|
 | `corepack pnpm test` | Las pruebas. **Vacían la base de `TEST_DATABASE_URL`** y otras tres que crean al lado (`…_test_2` a `…_test_4`). No correr dos a la vez |
 | `corepack pnpm typecheck` | Revisar los tipos |
-| `corepack pnpm build` | Compilar para producción |
-| `corepack pnpm db:generate` | Crear una migración después de cambiar `lib/db/schema.ts`, y su copia en `migrations/`, la carpeta que lee Amplify. **Una ya publicada no se edita** |
-| `corepack pnpm db:migrate` | Aplicar las migraciones que falten a la base de `DATABASE_URL` |
+| `corepack pnpm build` | Compilar para usarlo en una computadora |
+| `corepack pnpm build:aws` | Lo que corre Amplify al publicar: revisa las claves, compila y pone al día la base. No hace falta correrlo a mano |
+| `corepack pnpm db:generate` | Crear una migración después de cambiar `lib/db/schema.ts`. **Una ya aplicada no se edita** |
+| `corepack pnpm db:migrate` | Aplicar las migraciones que falten a la base de `DATABASE_URL`. En AWS lo hace cada publicación |
 | `corepack pnpm db:seed`, `corepack pnpm db:init` | Crear la junta: ver Puesta en marcha |
 
 ## Reglas del código
