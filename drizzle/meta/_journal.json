@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798326868321,
+      "tag": "0000_inicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798367609455,
+      "tag": "0001_redondeo",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798368606509,
+      "tag": "0002_tipo_de_socio",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798369403137,
+      "tag": "0003_multa_por_falta_de_pago",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798370122006,
+      "tag": "0004_aviso_y_desconexion",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798370987932,
+      "tag": "0005_cobro_durante_el_corte",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798371628321,
+      "tag": "0006_medidor_destruido",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798372551624,
+      "tag": "0007_contrato_y_agua",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798384002000,
+      "tag": "0008_arqueo",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798388381200,
+      "tag": "0009_aviso_otras_deudas",
+      "breakpoints": true
+    }
+  ]
+}

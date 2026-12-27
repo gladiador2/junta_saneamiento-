@@ -1,0 +1,1 @@
+ALTER TABLE "cutoff_notices" ADD COLUMN "others" bigint DEFAULT 0 NOT NULL;

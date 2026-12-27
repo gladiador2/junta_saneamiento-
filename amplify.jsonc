@@ -1,0 +1,19 @@
+{
+  // Publicación en AWS Amplify. Los pasos están en docs/despliegue-aws.md
+  // Cada junta es una aplicación aparte, con su base: este nombre no se repite en la cuenta de AWS
+  "name": "junta-saneamiento",
+  "deploy": {
+    // Los paquetes van en carpetas y no en enlaces simbólicos: con enlaces, el adaptador avisa que «pg» y «pdfkit» pueden faltar al funcionar.
+    // Tiene que quedar guardado en el proyecto que se sube, porque «pnpm build» vuelve a revisar la instalación. Acá no cambia nada
+    "install": "pnpm config set --location=project nodeLinker hoisted && pnpm install --frozen-lockfile",
+    // Versión fija: la 1.1.1 puede no publicar (github.com/aws-amplifygen3/amplifygen3/issues/229)
+    "build": "npx @aws-amplifygen3/adapter-nextjs@1.1.0",
+    "output_directory": ".amplify"
+  },
+  // Base PostgreSQL con los archivos de migrations/
+  "backend": {},
+  "env": {
+    // Una semana para volver atrás: necesita el plan Pro
+    "production": { "backend": { "database": { "backupRetentionDays": 7 } } }
+  }
+}

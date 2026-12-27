@@ -1,0 +1,2 @@
+# Amplify reconoce cada migración por su contenido: el fin de línea tiene que ser el mismo en todos lados
+migrations/*.sql text eol=lf
